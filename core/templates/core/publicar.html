@@ -202,40 +202,74 @@
     const btn = $('btn-pub');
     btn.disabled = true; btn.textContent = 'Publicando…';
 
-    const fd = new FormData();
-    fd.append('nombre', title);
-    fd.append('descripcion', desc);
-    fd.append('precio', price);
-    fd.append('stock', stock);
-    fd.append('marca', brand);
-    fd.append('categoria', cat);
-    fd.append('talla', size);
-    fd.append('estado_conservacion', cond);
-
     // La foto principal va primera: el servidor marca la primera como principal
+    const token = document.querySelector('[name=csrfmiddlewaretoken]').value;
     const order = [mainIdx, ...photos.map((_, i) => i).filter(i => i !== mainIdx)];
-    for (const [n, i] of order.entries()) {
-      const blob = await (await fetch(photos[i])).blob();
-      fd.append('imagenes', blob, `foto${n + 1}.jpg`);
+    const blobs = [];
+
+    for (const i of order) {
+      blobs.push(await (await fetch(photos[i])).blob());
     }
 
     try {
-      const token = document.querySelector('[name=csrfmiddlewaretoken]').value;
+      const presignRes = await fetch('/api/r2/presign/', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': token },
+        body: JSON.stringify({
+          archivos: blobs.map(b => ({ type: b.type, size: b.size}))
+        })
+      });
+      const presignData = await presignRes.json()
+      if (!presignRes.ok || !presignData.success) {
+        throw new Error(presignData.error || 'No se pudo actualizar la subida en R2');
+      }
+      // 2. Subir cada foto directamente desde el navegador a Cloudflare R2
+      const storageKeys = [];
+      for (let i = 0; i < blobs.length; i++) {
+        const firma = presignData.firmas[i];
+        const putRes = await fetch(firma.upload_url, {
+          method: 'PUT',
+          headers: { 'Content-Type': blobs[i].type },
+          body: blobs[i]
+        });
+        if (!putRes.ok) {
+          throw new Error(`Fallo al subir imagen ${i + 1} a Cloudflare R2 (${putRes.status})`);
+        }
+        storageKeys.push(firma.storage_key);
+      }
+
+      // 3. Guardar publicación y referencias storage_key en MongoDB
+      const fd = new FormData();
+      fd.append('nombre', title);
+      fd.append('descripcion', desc);
+      fd.append('precio', price);
+      fd.append('stock', stock);
+      fd.append('marca', brand);
+      fd.append('categoria', cat);
+      fd.append('talla', size);
+      fd.append('estado_conservacion', cond);
+      storageKeys.forEach(k => fd.append('storage_keys', k));
+
       const r = await fetch(location.pathname, {
         method: 'POST', body: fd, credentials: 'same-origin',
         headers: { 'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest' }
       });
       const d = await r.json().catch(() => null);
       if (r.ok && d && d.success) {
-        toast('Publicación creada');
+        toast('Publicación creada con fotos en Cloudflare R2');
         setTimeout(() => { location.href = d.redirect || '/perfil/'; }, 800);
         return;
       }
       showError([(d && d.error) || ('Error al crear la publicación (' + r.status + ')')]);
     } catch (err) {
-      showError(['Error de conexión']);
+      showError([err.message || 'Error de conexión']);
     }
     btn.disabled = false; btn.textContent = 'Publicar';
+    }
+
+
+
   });
 </script>
 {% endblock %}

@@ -57,7 +57,7 @@
     "seller": "{{ nombre_vendedor|escapejs }}",
     "imgs": [
       {% for foto in p.fotos %}
-      "{{ foto.url_imagen|escapejs }}"{% if not forloop.last %},{% endif %}
+      "{{ foto.url_resuelta|escapejs }}"{% if not forloop.last %},{% endif %}
       {% empty %}
       "/static/core/img/placeholder.png"
       {% endfor %}

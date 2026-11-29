@@ -11,6 +11,33 @@ import base64
 import json
 from mongoengine.queryset.visitor import Q
 from mongoengine.errors import DoesNotExist
+from .storage_r2 import autorizar_subida_foto, obtener_url_lectura, eliminar_objeto_storage
+
+@require_POST
+def api_r2_presign(request):
+    user = _usuario_sesion(request)
+    if not user:
+        return _error("Debes iniciar sesion para subir fotografias", 401)
+
+    data = _body(request)
+    archivos = data.get('archivos', [])
+    if not archivos or len(archivos) > 10:
+        return _error("Debes enviar entre 1 y 10 archivos", 400)
+    firmas = []
+    try:
+        for item in archivos:
+            firma = autorizar_subida_foto(
+                user_id=str(user.id),
+                content_type=item.get('type', ''),
+                size_bytes=item.get('size', 0),
+            )
+            firmas.append(firma)
+    except ValueError as e:
+        return _error(str(e), 400)
+    except Exception as e:
+        return _error(f'Error al firmar subida en R2: {e}', 500)
+
+    return JsonResponse({'success': True, 'firmas': firmas}, status=200)
 
 def _precio_a_int(valor):
     try:
@@ -37,7 +64,7 @@ def catalogo(request):
             'price': _precio_a_int(p.precio),
             'stock': _precio_a_int(p.stock),
             'seller': (vend.nombre_usuario or vend.username or 'Vendedor') if vend else 'Vendedor',
-            'imgs': [f.url_imagen for f in p.fotos] if p.fotos else [],
+            'imgs': [f.url_resuelta for f in p.fotos] if p.fotos else [],
         })
 
     def unicos(clave):
@@ -167,7 +194,7 @@ def _chat_resumen(c, uid):
             'price': precio,
             'price_fmt': _money(precio),
             'stock': _to_int(art.stock) if art else 0,
-            'img': art.fotos[0].url_imagen if art and art.fotos else '',
+            'img': art.fotos[0].url_resuelta if art and art.fotos else '',
         },
     }
 
@@ -366,7 +393,7 @@ def perfil(request):
                         'title': a.nombre or '',
                         'price': _precio_a_int(a.precio),
                         'seller': (vend.nombre_usuario or vend.username or 'Vendedor') if vend else 'Vendedor',
-                        'img': a.fotos[0].url_imagen if a.fotos else ''
+                        'img': a.fotos[0].url_resuelta if a.fotos else ''
                     })
         carrito_lista = []
         if user.carrito:
@@ -473,17 +500,20 @@ def publicar(request):
             return fallo('El stock debe ser un entero mayor o igual a 1')
 
         # Fotos (la primera es la principal)
+        storage_keys = P.getlist('storage_keys')
         fotos = []
-        for archivo in request.FILES.getlist('imagenes')[:10]:
-            mime = archivo.content_type or ''
-            if archivo.size == 0 or mime not in ('image/jpeg', 'image/png', 'image/webp'):
-                continue
-            b64 = base64.b64encode(archivo.read()).decode('utf-8')
-            fotos.append(FotoArticulo(url_imagen=f"data:{mime};base64,{b64}",
-                                      es_principal=(len(fotos) == 0)))
-        if not fotos:
-            fotos.append(FotoArticulo(url_imagen="https://via.placeholder.com/400x400?text=Sin+Imagen",
-                                      es_principal=True))
+        
+        for idx, key in enumerate(storage_keys[:10]):
+            key = key.strip()
+
+            if not key.startswith(f"articulos/{user.id}/"):
+                return fallo('Identificador de fotografia no autorizado.')
+        fotos.append(FotoArticulo(
+            storage_keys=key,
+            url_imagen=obtener_url_lectura(key),
+            es_principal=(idx == 0)
+        ))
+
 
         # Reutiliza el id de la categoría si ya existe
         ej = col.find_one({'categoria.nombre': cat_nombre}, {'categoria.id_categoria': 1}) or {}
@@ -646,6 +676,9 @@ def eliminar_articulo(request, id):
         # Verificar que el artículo pertenece al usuario actual
         if not articulo.vendedor or str(articulo.vendedor.id_usuario) != str(usuario_actual):
             return JsonResponse({'error': 'No tienes permiso para eliminar este artículo'}, status=403)
+
+        for foto in articulo.fotos:
+            eliminar_objeto_storage(foto.storage_key)
         
         # Eliminar el artículo
         Chat._get_collection().delete_many({'id_articulo': articulo.id})
@@ -792,7 +825,7 @@ def _art_dict(a):
         'price': _precio_a_int(a.precio),
         'stock': _precio_a_int(a.stock),
         'seller': (v.nombre_usuario or v.username or 'Vendedor') if v else 'Vendedor',
-        'img': a.fotos[0].url_imagen if a.fotos else '',
+        'img': a.fotos[0].url_resuelta if a.fotos else '',
     }
 
 # ==============================================================================
@@ -840,21 +873,6 @@ def _respuesta(uid, **extra):
 def _error(msg, status=400):
     return JsonResponse({'success': False, 'error': msg}, status=status)
 
-
-def _art_dict(a):
-    v = a.vendedor
-    return {
-        'id': str(a.id),
-        'brand': a.marca or '',
-        'title': a.nombre or '',
-        'cat': a.categoria.nombre if a.categoria and a.categoria.nombre else '',
-        'size': a.talla or '',
-        'cond': a.estado_conservacion or '',
-        'price': _precio_a_int(a.precio),
-        'stock': _precio_a_int(a.stock),
-        'seller': (v.nombre_usuario or v.username or 'Vendedor') if v else 'Vendedor',
-        'img': a.fotos[0].url_imagen if a.fotos else '',
-    }
 
 
 @require_GET
