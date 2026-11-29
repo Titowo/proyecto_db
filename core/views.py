@@ -480,58 +480,63 @@ def publicar(request):
         return render(request, 'core/publicar.html', {'error': msg, **_extras_publicar()})
 
     if request.method == 'POST':
-        col = Articulo._get_collection()
-        P = request.POST
-
-        nombre = P.get('nombre', '').strip()[:100]
-        descripcion = P.get('descripcion', '').strip()
-        precio = _to_int(P.get('precio'))
-        stock = _to_int(P.get('stock'))
-        marca = _canon(P.get('marca', ''), col.distinct('marca'))
-        talla = _canon(P.get('talla', ''), col.distinct('talla'))
-        estado = _canon(P.get('estado_conservacion', ''), col.distinct('estado_conservacion'))
-        cat_nombre = _canon(P.get('categoria', ''), col.distinct('categoria.nombre'))
-
-        if not all([nombre, descripcion, marca, talla, estado, cat_nombre]):
-            return fallo('Todos los campos son obligatorios')
-        if precio < 1:
-            return fallo('El precio debe ser mayor a 0')
-        if stock < 1:
-            return fallo('El stock debe ser un entero mayor o igual a 1')
-
-        # Fotos (la primera es la principal)
-        storage_keys = P.getlist('storage_keys')
-        fotos = []
-        
-        for idx, key in enumerate(storage_keys[:10]):
-            key = key.strip()
-
-            if not key.startswith(f"articulos/{user.id}/"):
-                return fallo('Identificador de fotografia no autorizado.')
-        fotos.append(FotoArticulo(
-            storage_keys=key,
-            url_imagen=obtener_url_lectura(key),
-            es_principal=(idx == 0)
-        ))
-
-
-        # Reutiliza el id de la categoría si ya existe
-        ej = col.find_one({'categoria.nombre': cat_nombre}, {'categoria.id_categoria': 1}) or {}
-        id_cat = str((ej.get('categoria') or {}).get('id_categoria') or ObjectId())
-
         try:
-            Articulo(
-                nombre=nombre, descripcion=descripcion,
-                precio=str(precio), stock=str(stock),
-                talla=talla, marca=marca, estado_conservacion=estado,
-                estado_publicacion='Activo',
-                fecha_publicacion=datetime.now().isoformat(timespec='seconds'),
-                vendedor=VendedorRef(id_usuario=str(user.id), nombre_usuario=user.nombre_usuario),
-                categoria=CategoriaRef(id_categoria=id_cat, nombre=cat_nombre),
-                fotos=fotos,
-            ).save()
+            col = Articulo._get_collection()
+            P = request.POST
+
+            nombre = P.get('nombre', '').strip()[:100]
+            descripcion = P.get('descripcion', '').strip()
+            precio = _to_int(P.get('precio'))
+            stock = _to_int(P.get('stock'))
+            marca = _canon(P.get('marca', ''), col.distinct('marca'))
+            talla = _canon(P.get('talla', ''), col.distinct('talla'))
+            estado = _canon(P.get('estado_conservacion', ''), col.distinct('estado_conservacion'))
+            cat_nombre = _canon(P.get('categoria', ''), col.distinct('categoria.nombre'))
+
+            if not all([nombre, descripcion, marca, talla, estado, cat_nombre]):
+                return fallo('Todos los campos son obligatorios')
+            if precio < 1:
+                return fallo('El precio debe ser mayor a 0')
+            if stock < 1:
+                return fallo('El stock debe ser un entero mayor o igual a 1')
+
+            # Fotos (la primera es la principal)
+            storage_keys = P.getlist('storage_keys')
+            fotos = []
+            
+            for idx, key in enumerate(storage_keys[:10]):
+                key = key.strip()
+
+                if not key.startswith(f"articulos/{user.id}/"):
+                    return fallo('Identificador de fotografia no autorizado.')
+            fotos.append(FotoArticulo(
+                storage_key=key,
+                url_imagen=obtener_url_lectura(key),
+                es_principal=(idx == 0)
+            ))
+
+
+            # Reutiliza el id de la categoría si ya existe
+            ej = col.find_one({'categoria.nombre': cat_nombre}, {'categoria.id_categoria': 1}) or {}
+            id_cat = str((ej.get('categoria') or {}).get('id_categoria') or ObjectId())
+
+            try:
+                Articulo(
+                    nombre=nombre, descripcion=descripcion,
+                    precio=str(precio), stock=str(stock),
+                    talla=talla, marca=marca, estado_conservacion=estado,
+                    estado_publicacion='Activo',
+                    fecha_publicacion=datetime.now().isoformat(timespec='seconds'),
+                    vendedor=VendedorRef(id_usuario=str(user.id), nombre_usuario=user.nombre_usuario),
+                    categoria=CategoriaRef(id_categoria=id_cat, nombre=cat_nombre),
+                    fotos=fotos,
+                ).save()
+            except Exception as e:
+                return fallo(f'Error al guardar: {type(e).__name__}: {e}')
         except Exception as e:
-            return fallo(f'Error al guardar: {type(e).__name__}: {e}')
+            import traceback
+            traceback.print_exc()
+            return fallo(f'{type(e).__name__}: {e}')
 
         if ajax:
             return JsonResponse({'success': True, 'redirect': '/perfil/'})

@@ -11,7 +11,7 @@ from mongoengine import connect # IMPORTANTE: Importamos el conector de MongoEng
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env()
-environ.Env.read_env(BASE_DIR/ '.env')
+environ.Env.read_env(BASE_DIR / '.env')
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-tu-clave-secreta-aqui'
@@ -87,28 +87,26 @@ WSGI_APPLICATION = 'streetwear_c2c.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('POSTGRES_DB', 'streetwear_sql'),
-        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'postgres'),
-        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+        'NAME': env('POSTGRES_DB', default='c2c_db'),
+        'USER': env('POSTGRES_USER', default='admin'),
+        'PASSWORD': env('POSTGRES_PASSWORD', default='admin'),
+        'HOST': env('POSTGRES_HOST', default='localhost'),
+        'PORT': env('POSTGRES_PORT', default='5432'),
     }
 }
 
-# Iniciamos la conexión nativa orientada a documentos hacia el contenedor en OrbStack
 connect(
     db='c2c_streetwear_db',
-    host=os.environ.get('MONGO_URI', 'mongodb://localhost:27017/c2c_streetwear_db')
+    host=env('MONGO_URI', default='mongodb://localhost:27017/c2c_streetwear_db')
 )
 
-STORAGE_PROVIDER = os.environ.get('STORAGE_PROVIDER', 'R2')
-R2_ACCOUNT_ID = os.environ.get('R2_ACCOUNT_ID', '')
+STORAGE_PROVIDER = env('STORAGE_PROVIDER', default='R2')
+R2_ACCOUNT_ID = env('R2_ACCOUNT_ID', default='')
 R2_ENDPOINT_URL = f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com" if R2_ACCOUNT_ID else ''
-R2_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID', '')
-R2_SECRET_ACCESS_KEY_ID = os.environ.get('R2_SECRET_ACCESS_KEY_ID', '')
-R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'streetwear-c2c-fotos')
-R2_PUBLIC_BASE_URL = os.environ.get('R2_PUBLIC_BASE_URL', '').rstrip('/')
-
+R2_ACCESS_KEY_ID = env('R2_ACCESS_KEY_ID', default='')
+R2_SECRET_ACCESS_KEY = env('R2_SECRET_ACCESS_KEY', default='')
+R2_BUCKET_NAME = env('R2_BUCKET_NAME', default='streetwear-c2c-fotos')
+R2_PUBLIC_BASE_URL = env('R2_PUBLIC_BASE_URL', default='').rstrip('/')
 
 # ==============================================================================
 # CONFIGURACIONES DE ARCHIVOS ESTÁTICOS Y LENGUAJE

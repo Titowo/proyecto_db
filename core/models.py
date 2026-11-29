@@ -1,6 +1,6 @@
 from mongoengine import Document, EmbeddedDocument, fields, ReferenceField, IntField
 from django.db import models as dj_models
-from .storage_r2 import obtener_url_lectura
+from .storage_r2 import autorizar_subida_foto, obtener_url_lectura, eliminar_objeto_storage
 import datetime
 
 # ==============================================================================

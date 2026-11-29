@@ -20,11 +20,11 @@ def _get_s3_client():
         region_name='auto',
     )
 
-def autorizar_subida_foto(user_id: str, content_type: str, size_byte: int) -> dict:
+def autorizar_subida_foto(user_id: str, content_type: str, size_bytes: int) -> dict:
     if content_type not in ALLOWED_MIME_TYPES:
         raise ValueError("Formato no permitido. Usa JPG, PNG o WebP.")
-    if not (0<int(size_byte) <= MAX_PHOTO_BYTES):
-        raise ValueError("El archivo debe pesar entre 1 byte y 5MB.")
+    if not (0 < int(size_bytes) <= MAX_PHOTO_BYTES):
+        raise ValueError("El archivo debe pesar entre 1 byte y 5 MB.")
 
     ext = ALLOWED_MIME_TYPES[content_type]
     storage_key = f"articulos/{user_id}/{uuid.uuid4().hex}.{ext}"
@@ -34,10 +34,10 @@ def autorizar_subida_foto(user_id: str, content_type: str, size_byte: int) -> di
         ClientMethod='put_object',
         Params={
             'Bucket': settings.R2_BUCKET_NAME,
-            'KEY': storage_key,
-            'Content_type': content_type,
+            'Key': storage_key,
+            'ContentType': content_type,
         },
-        ExpiresIn=300, # 5minutos para completar la subida
+        ExpiresIn=300,
     )
 
     return {
