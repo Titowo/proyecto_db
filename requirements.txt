@@ -1,10 +1,18 @@
-altgraph @ file:///AppleInternal/Library/BuildRoots/4~CQH2ugAdEkxx3ZkrZolIWlkoB3pJrxMjVv7CK8s/Library/Caches/com.apple.xbs/TemporaryDirectory.1I3Zwu/Sources/python3/altgraph-0.17.2-py2.py3-none-any.whl
 asgiref==3.11.1
+bcrypt==5.0.0
+boto3==1.42.97
+botocore==1.42.97
 Django==4.2.30
 django-environ==0.14.0
-future @ file:///AppleInternal/Library/BuildRoots/4~CQH2ugAdEkxx3ZkrZolIWlkoB3pJrxMjVv7CK8s/Library/Caches/com.apple.xbs/TemporaryDirectory.1I3Zwu/Sources/python3/future-0.18.2-py3-none-any.whl
-macholib @ file:///AppleInternal/Library/BuildRoots/4~CQH2ugAdEkxx3ZkrZolIWlkoB3pJrxMjVv7CK8s/Library/Caches/com.apple.xbs/TemporaryDirectory.1I3Zwu/Sources/python3/macholib-1.15.2-py2.py3-none-any.whl
+dnspython==2.7.0
+jmespath==1.1.0
+mongoengine==0.29.3
 psycopg2-binary==2.9.12
-six @ file:///AppleInternal/Library/BuildRoots/4~CQH2ugAdEkxx3ZkrZolIWlkoB3pJrxMjVv7CK8s/Library/Caches/com.apple.xbs/TemporaryDirectory.1I3Zwu/Sources/python3/six-1.15.0-py2.py3-none-any.whl
+PyJWT==2.15.1
+pymongo==4.18.3
+python-dateutil==2.9.0.post0
+s3transfer==0.16.1
+six==1.17.0
 sqlparse==0.5.5
 typing_extensions==4.16.0
+urllib3==1.26.20

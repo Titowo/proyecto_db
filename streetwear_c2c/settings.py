@@ -4,10 +4,14 @@ Django settings for streetwear_c2c project.
 
 from pathlib import Path
 import os
+import environ
 from mongoengine import connect # IMPORTANTE: Importamos el conector de MongoEngine
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = environ.Env()
+environ.Env.read_env(BASE_DIR/ '.env')
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-tu-clave-secreta-aqui'
@@ -30,7 +34,7 @@ INSTALLED_APPS = [
     # Desactivamos los módulos nativos SQL de Django comentándolos con '#':
     # 'django.contrib.admin',
     # 'django.contrib.auth',
-    # 'django.contrib.contenttypes',
+    'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
@@ -82,12 +86,28 @@ WSGI_APPLICATION = 'streetwear_c2c.wsgi.application'
 # Apagamos el motor relacional (SQL) por defecto de Django
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.dummy'
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ.get('POSTGRES_DB', 'streetwear_sql'),
+        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'postgres'),
+        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 }
 
 # Iniciamos la conexión nativa orientada a documentos hacia el contenedor en OrbStack
-connect('c2c_streetwear_db', host='localhost', port=27017)
+connect(
+    db='c2c_streetwear_db',
+    host=os.environ.get('MONGO_URI', 'mongodb://localhost:27017/c2c_streetwear_db')
+)
+
+STORAGE_PROVIDER = os.environ.get('STORAGE_PROVIDER', 'R2')
+R2_ACCOUNT_ID = os.environ.get('R2_ACCOUNT_ID', '')
+R2_ENDPOINT_URL = f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com" if R2_ACCOUNT_ID else ''
+R2_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID', '')
+R2_SECRET_ACCESS_KEY_ID = os.environ.get('R2_SECRET_ACCESS_KEY_ID', '')
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'streetwear-c2c-fotos')
+R2_PUBLIC_BASE_URL = os.environ.get('R2_PUBLIC_BASE_URL', '').rstrip('/')
 
 
 # ==============================================================================

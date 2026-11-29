@@ -1,7 +1,7 @@
 from django.urls import path
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from . import views, views_ventas
+from . import views, views_ventas, api_auth, api_articulos, api_ventas
 import json
 
 def health(request):
@@ -83,4 +83,20 @@ urlpatterns = [
     path('api/chat/<str:id_chat>/enviar', views.api_chat_enviar, name='api_chat_enviar'),
     path('api/chat/<str:id_chat>/mensajes', views.api_chat_mensajes, name='api_chat_mensajes'),
     path('api/chat/<str:id_chat>/marcar-venta', views.marcar_venta, name='marcar_venta'),
+
+    # Almacenamiento Cloudflare R2 (RF4)
+    path('api/r2/presign/', views.api_r2_presign, name='api_r2_presign'),
+
+    # API REST Autenticación JWT
+    path('api/v1/auth/register/', api_auth.api_register, name='api_v1_register'),
+    path('api/v1/auth/login/', api_auth.api_login, name='api_v1_login'),
+
+    # API REST CRUD NoSQL (MongoDB)
+    path('api/v1/articulos/', api_articulos.api_articulos_coleccion, name='api_v1_articulos'),
+    path('api/v1/articulos/<str:id_articulo>/', api_articulos.api_articulo_detalle, name='api_v1_articulo_detalle'),
+    path('api/v1/chats/<str:id_chat>/confirmar-venta/', api_ventas.api_confirmar_venta, name='api_v1_confirmar_venta'),
+
+    # API REST CRUD SQL (PostgreSQL)
+    path('api/v1/sql/articulos/', api_articulos.api_sql_articulos_coleccion, name='api_v1_sql_articulos'),
+    path('api/v1/sql/articulos/<int:id_sql>/', api_articulos.api_sql_articulo_detalle, name='api_v1_sql_articulo_detalle'),
 ]
