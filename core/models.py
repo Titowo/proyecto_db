@@ -1,4 +1,6 @@
 from mongoengine import Document, EmbeddedDocument, fields, ReferenceField, IntField
+from django.db import models as dj_models
+from .storage_r2 import obtener_url_lectura
 import datetime
 
 # ==============================================================================
@@ -32,8 +34,31 @@ class VendedorRef(EmbeddedDocument):
 # ==============================================================================
 class FotoArticulo(EmbeddedDocument):
     meta = {'strict': False}
-    url_imagen = fields.StringField(required=True)
+    storage_key = fields.StringField(default='')
+    url_imagen = fields.StringField(default='')
     es_principal = fields.BooleanField(default=False)
+
+    @property
+    def url_resuelta(self):
+        return obtener_url_lectura(self.storage_key or self.url_imagen)
+
+class ArticuloSQL(dj_models.Model):
+    nombre = dj_models.CharField(max_length=100)
+    descripcion = dj_models.TextField()
+    precio = dj_models.IntegerField()
+    stock = dj_models.IntegerField(default=1)
+    talla = dj_models.CharField(max_length=40)
+    marca = dj_models.CharField(max_length=40)
+    categoria = dj_models.CharField(max_length=40)
+    estado_conservacion = dj_models.CharField(max_length=40)
+    estado_publicacion = dj_models.CharField(max_length=20, default='Activo')
+    vendedor_username = dj_models.CharField(max_length=60)
+    foto_principal_key = dj_models.CharField(max_length=255, blank=True, default='')
+    fecha_publicacion = dj_models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'articulos_sql'
+
 
 class ItemCarrito(EmbeddedDocument):
     id_articulo = fields.StringField()

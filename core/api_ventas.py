@@ -48,17 +48,19 @@ def api_confirmar_venta(request, id_chat):
                     raise Exception("Articulo no encontrado")
                 
                 # 4. Validar Stock (HTTP 409) y hacer rollback automático si falla
+                stock_actual = int(articulo.stock or 0)
                 if articulo.stock < cantidad_acordada:
                     return crear_respuesta_error(
                         "STOCK_INSUFICIENTE", 
                         "La cantidad acordada supera el stock disponible.", 
-                        {"stock_disponible": articulo.stock, "cantidad_solicitada": cantidad_acordada}, 
+                        {"stock_disponible": stock_actual, "cantidad_solicitada": cantidad_acordada}, 
                         status=409
                     )
                 
                 # 5. Descontar stock
-                articulo.stock -= cantidad_acordada
-                if articulo.stock == 0:
+                nuevo_stock = stock_actual - cantidad_acordada
+                articulo.stock = str(nuevo_stock)
+                if nuevo_stock == 0:
                     articulo.estado_publicacion = 'Vendido'
                 articulo.save(session=session)
                 
