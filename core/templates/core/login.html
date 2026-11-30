@@ -83,6 +83,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{% static 'core/js/forge.min.js' %}"></script>
 <script>
 window.currentUser = window.currentUser || null;
 // Alternar vistas
@@ -114,36 +115,53 @@ document.getElementById('box-register').style.display = 'block';
     return buf.buffer;
   }
 
+  var hayWebCrypto = !!(window.crypto && window.crypto.subtle);
+  var pemPromesa = null;
+
+  function obtenerPem() {
+    if (!pemPromesa) {
+      pemPromesa = fetch('{% url "api_v1_public_key" %}')
+        .then(function (r) { return r.json(); })
+        .then(function (d) { return d.public_key; });
+    }
+    return pemPromesa;
+  }
+
   function obtenerLlave() {
     if (!llavePromesa) {
-      llavePromesa = fetch('{% url "api_v1_public_key" %}')
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          return crypto.subtle.importKey('spki', pemABuffer(d.public_key),
-            { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
-        });
+      llavePromesa = obtenerPem().then(function (pem) {
+        return crypto.subtle.importKey('spki', pemABuffer(pem),
+          { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+      });
     }
     return llavePromesa;
   }
 
+  // Cifra {p, t} con RSA-OAEP/SHA-256 y devuelve base64.
+  // Usa Web Crypto (HTTPS/localhost) o node-forge (funciona también por http://IP).
   async function cifrar(texto) {
-    var llave = await obtenerLlave();
-    var datos = new TextEncoder().encode(JSON.stringify({ p: texto, t: Date.now() }));
-    var cifrado = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, llave, datos);
-    var bytes = new Uint8Array(cifrado), bin = '';
-    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
+    var mensaje = JSON.stringify({ p: texto, t: Date.now() });
+    if (hayWebCrypto) {
+      var llave = await obtenerLlave();
+      var cifrado = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, llave, new TextEncoder().encode(mensaje));
+      var bytes = new Uint8Array(cifrado), bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+    var pem = await obtenerPem();
+    var pub = forge.pki.publicKeyFromPem(pem);
+    var cifradoForge = pub.encrypt(forge.util.encodeUtf8(mensaje), 'RSA-OAEP', {
+      md: forge.md.sha256.create(),
+      mgf1: { md: forge.md.sha256.create() }
+    });
+    return forge.util.encode64(cifradoForge);
   }
 
   function protegerFormulario(form) {
     var input = form.querySelector('input[type="password"]');
     form.addEventListener('submit', async function (e) {
       if (form.dataset.cifrado === '1') return;           // ya cifrado, dejar pasar
-      if (!window.crypto || !crypto.subtle) {             // requiere HTTPS o localhost
-        console.warn('Web Crypto no disponible: la contraseña se enviará sin cifrar.');
-        return;
-      }
-      e.preventDefault();
+      e.preventDefault();                                  // nunca enviar la contraseña en claro
       try {
         var oculto = form.querySelector('input[name="contrasena_cifrada"]');
         if (!oculto) {
@@ -153,18 +171,17 @@ document.getElementById('box-register').style.display = 'block';
           form.appendChild(oculto);
         }
         oculto.value = await cifrar(input.value);
-        input.dataset.nombre = input.name;
         input.removeAttribute('name');                    // el campo en claro NO se envía
         form.dataset.cifrado = '1';
         form.submit();
       } catch (err) {
         console.error(err);
-        alert('No se pudo proteger la contraseña. Intenta nuevamente.');
+        alert('No se pudo proteger la contraseña. Recarga la página e intenta nuevamente.');
       }
     });
   }
 
-  if (window.crypto && crypto.subtle) obtenerLlave().catch(function () {});
+  (hayWebCrypto ? obtenerLlave() : obtenerPem()).catch(function () {});
   protegerFormulario(document.getElementById('form-login'));
   protegerFormulario(document.getElementById('form-register'));
 })();
