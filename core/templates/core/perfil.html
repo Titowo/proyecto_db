@@ -202,7 +202,11 @@
     { "who": "@NachoKicks", "stars": 4, "text": "Buen vendedor, solo se demoró un poco en coordinar." }
     {% else %}
     {% for r in valoraciones %}
-    { "who": "{{ r.revisor.nombre_usuario|escapejs }}", "stars": {{ r.puntuacion|default:5 }}, "text": "{{ r.comentario|escapejs|default:'' }}" }{% if not forloop.last %},{% endif %}
+    {
+      "who": "{{ r.who|escapejs }}",
+      "stars": {{ r.stars|default:5 }},
+      "text": "{{ r.text|escapejs|default:'' }}"
+    }{% if not forloop.last %},{% endif %}
     {% endfor %}
     {% endif %}
   ]
@@ -223,7 +227,7 @@
   const compras = profileData.compras || [];
   const reviews = reviewsData.reviews || [];
   
-  const IS_DEMO = !window.currentUser || window.currentUser.email === 'test@c2c.cl';
+  const IS_DEMO = prof.email === 'test@c2c.cl';
   const HANDLE = window.currentUser ? window.currentUser.nombre_usuario : prof.handle;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

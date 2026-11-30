@@ -353,9 +353,15 @@ def perfil(request):
         for v_doc in ventas_coll.find({'valoracion.id_receptor': str(user.id)}):
             if v_doc.get('valoracion'):
                 val = v_doc['valoracion']
+                emisor = None
+                if val.get('id_emisor'):
+                    try:
+                        emisor = Usuario.objects(id=ObjectId(val['id_emisor'])).first()
+                    except InvalidId:
+                        pass
                 valoraciones_lista.append({
-                    'who': 'Cliente',
-                    'stars': val.get('puntuacion', '5'),
+                    'who': emisor.nombre_usuario if emisor and emisor.nombre_usuario else 'Cliente',
+                    'stars': int(val.get('puntuacion', 5)),
                     'text': val.get('comentario', '')
                 })
         compras_recientes = []
