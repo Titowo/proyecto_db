@@ -545,6 +545,14 @@ def publicar(request):
     return render(request, 'core/publicar.html', _extras_publicar())
 
 
+from .crypto_login import obtener_contrasena, verificar_usuario, hashear, ContrasenaInvalida, llave_publica_pem
+
+
+def api_login_public_key(request):
+    """Entrega la llave pública RSA para cifrar la contraseña en el navegador."""
+    return JsonResponse({'public_key': llave_publica_pem()})
+
+
 def login_view(request):
     has_session = hasattr(request, 'session')
     if has_session and 'id_usuario' in request.session:
@@ -554,11 +562,14 @@ def login_view(request):
     
     if request.method == 'POST':
         email = request.POST.get('email', '').strip().lower()
-        password = request.POST.get('password', '')
-        
-        user = Usuario.objects(email=email, contrasena=password).first()
-        
-        if user:
+        try:
+            password = obtener_contrasena(request.POST, 'password')
+        except ContrasenaInvalida as e:
+            return render(request, 'core/login.html', {'error': str(e), 'email': email})
+
+        user = Usuario.objects(email=email).first() or Usuario.objects(correo=email).first()
+
+        if verificar_usuario(user, password):
             if has_session:
                 request.session['id_usuario'] = str(user.id)
                 request.session['nombre_usuario'] = user.nombre_usuario
@@ -597,7 +608,14 @@ def register_view(request):
             error = "Ese @usuario ya está en uso"
             return render(request, 'core/login.html', {'error': error, 'show_register': True, **form_values})
         
-        # Crear usuario
+        try:
+            password = obtener_contrasena(request.POST, 'password')
+        except ContrasenaInvalida as e:
+            return render(request, 'core/login.html', {'error': str(e), 'show_register': True, **form_values})
+        if not password:
+            return render(request, 'core/login.html', {'error': 'La contraseña es obligatoria', 'show_register': True, **form_values})
+
+        # Crear usuario (la contraseña se guarda hasheada con bcrypt, nunca en texto plano)
         usuario = Usuario(
             nombre1=request.POST.get('nombre1', ''),
             nombre2=request.POST.get('nombre2', ''),
@@ -606,7 +624,7 @@ def register_view(request):
             nombre_usuario=nombre_usuario,
             correo=email,
             email=email,
-            contrasena=request.POST.get('password', ''),
+            password_hash=hashear(password),
             estado_cuenta='Activo'
         )
         usuario.save()

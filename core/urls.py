@@ -90,6 +90,7 @@ urlpatterns = [
     # API REST Autenticación JWT
     path('api/v1/auth/register/', api_auth.api_register, name='api_v1_register'),
     path('api/v1/auth/login/', api_auth.api_login, name='api_v1_login'),
+    path('api/v1/auth/public-key/', views.api_login_public_key, name='api_v1_public_key'),
 
     # API REST CRUD NoSQL (MongoDB)
     path('api/v1/articulos/', api_articulos.api_articulos_coleccion, name='api_v1_articulos'),

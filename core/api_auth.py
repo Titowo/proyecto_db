@@ -7,6 +7,7 @@ from django.http import JsonResponse
 from django.conf import settings
 from django.views.decorators.csrf import csrf_exempt
 from .models import Usuario
+from .crypto_login import obtener_contrasena, verificar_usuario, hashear, ContrasenaInvalida
 
 JWT_SECRET = getattr(settings, 'SECRET_KEY', 'super-secret-key')
 
@@ -23,6 +24,10 @@ def api_register(request):
     
     try:
         data = json.loads(request.body)
+        try:
+            data['contrasena'] = obtener_contrasena(data, 'contrasena')
+        except ContrasenaInvalida as e:
+            return crear_respuesta_error("DATOS_INVALIDOS", str(e))
         
         # Validar campos obligatorios según el modelo y RF1
         campos_req = ['nombre1', 'apellido1', 'username', 'correo', 'contrasena']
@@ -35,7 +40,7 @@ def api_register(request):
             return crear_respuesta_error("DUPLICADO", "El correo o @usuario ya existen", status=409)
             
         # Hashear contraseña con bcrypt factor 12
-        hashed_pw = bcrypt.hashpw(data['contrasena'].encode('utf-8'), bcrypt.gensalt(12)).decode('utf-8')
+        hashed_pw = hashear(data['contrasena'])
         
         # Crear usuario
         nuevo_usuario = Usuario(
@@ -62,13 +67,17 @@ def api_login(request):
         
     try:
         data = json.loads(request.body)
-        if 'correo' not in data or 'contrasena' not in data:
+        try:
+            data['contrasena'] = obtener_contrasena(data, 'contrasena')
+        except ContrasenaInvalida as e:
+            return crear_respuesta_error("DATOS_INVALIDOS", str(e))
+        if not data.get('correo') or not data.get('contrasena'):
             return crear_respuesta_error("DATOS_INVALIDOS", "Falta correo o contraseña")
             
         usuario = Usuario.objects(correo=data['correo']).first()
         
         # Verificar usuario y contraseña
-        if not usuario or not bcrypt.checkpw(data['contrasena'].encode('utf-8'), usuario.password_hash.encode('utf-8')):
+        if not verificar_usuario(usuario, data['contrasena']):
             return crear_respuesta_error("CREDENCIALES_INVALIDAS", "Correo o contraseña incorrectos", status=401)
             
         # Generar Tokens
